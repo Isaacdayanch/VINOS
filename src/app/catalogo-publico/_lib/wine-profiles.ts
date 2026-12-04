@@ -36,6 +36,7 @@ import { jerusalemHillsSilverBlend2023 } from "./jerusalem-hills-silver-blend-20
 import { jerusalemHillsReserve2023 } from "./jerusalem-hills-reserve-2023";
 import { jerusalemHillsMuscat2023 } from "./jerusalem-hills-muscat-2023";
 import { noahMerlot2023 } from "./noah-merlot-2023";
+import { noahCabernet2023 } from "./noah-cabernet-2023";
 import { titoraSpecial2021 } from "./titora-special-2021";
 import { titoraGrand2021 } from "./titora-grand-2021";
 import { arakElite } from "./arak-elite";
@@ -62,6 +63,7 @@ const profiles: Record<string, EditorialWine> = {
   cmv6410a60008jt06rliby66y: jerusalemHillsReserve2023,
   cmw9y22kv0000l9072nt5hgsb: jerusalemHillsMuscat2023,
   cmv631eh90001jz06avnqchje: noahMerlot2023,
+  cmv634c330000lb06umnwetdx: noahCabernet2023,
   // Spirits (CRM IDs; spirit-profiles.ts also matches them by name as a fallback).
   c6adedb93be91f6dedc8a9b51: macallan12DoubleCask,
   c6ae00d97efe58da5d95dfe23: macallan15DoubleCask,

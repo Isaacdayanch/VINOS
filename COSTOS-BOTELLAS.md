@@ -11,7 +11,7 @@ En el CRM es el pedido **P-W76GP** (Rafa Vinos, 23-oct), puesto en pesos con tip
 | Botella | Cant. | Precio de lista (MXN) | Costo Isaac (−10 %) | Precio de venta | Precio distribuidor | Notas |
 |---|---|---|---|---|---|---|
 | Bin Nun Reserve | 3 | 900 | 810 | 1,070 | 950 | En el CRM (BIN-RES19); 3 botellas en P-W76GP, FFCC 689 (28-oct) |
-| Gvaot Gofna Cabernet | 2 | 1,200 | 1,080 | pendiente | pendiente |  |
+| Gvaot Gofna Cabernet | 2 | 1,200 | 1,080 | pendiente | pendiente | ✅ En el CRM (GVA-CS19, "Gva'ot Gofna Reserve Cabernet Sauvignon 2019") y entrada de 2 pz registrada 4-dic, FFCC 689. Falta precio de venta y distribuidor. |
 | Gva'ot Gofna Reserve Pinot Noir 2020 | 3 | 1,200 | 1,080 | 1,400 | 1,200 | ✅ En el CRM (GVA-PN20) y entrada de 3 pz registrada 29-oct |
 | Dalton Elkosh Single Vineyard Shiraz 2019 | 3 | 950 | 855 | 1,070 | 950 | ✅ En el CRM (DAL-ELK19) con precios y entrada de 3 pz registrada 29-oct |
 | Dalton Matatia 2018 | 3 | 2,800 | 2,520 | 3,000 | 2,800 | En el CRM (DAL-MAT18); 3 botellas registradas en el pedido P-W76GP, bodega FFCC 689 (28-oct) |

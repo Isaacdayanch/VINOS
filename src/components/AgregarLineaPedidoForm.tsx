@@ -20,6 +20,7 @@ export function AgregarLineaPedidoForm({
   seleccionInicial,
   hoy,
   ubicaciones,
+  moneda = "USD",
 }: {
   action: (formData: FormData) => void;
   productos: ProductoOpcion[];
@@ -27,6 +28,7 @@ export function AgregarLineaPedidoForm({
   seleccionInicial?: string;
   hoy: string;
   ubicaciones: Ubicacion[];
+  moneda?: "USD" | "MXN";
 }) {
   const inicial =
     productos.find((p) => p.id === seleccionInicial) ?? productos[0] ?? null;
@@ -68,7 +70,7 @@ export function AgregarLineaPedidoForm({
       </label>
 
       <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium">Costo por botella (USD)</span>
+        <span className="font-medium">Costo por botella ({moneda})</span>
         <div className="relative">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
             $
@@ -118,7 +120,7 @@ export function AgregarLineaPedidoForm({
       {cajas !== "" && (
         <p className="text-xs text-muted -mt-2">
           = {totalBotellas} botella{totalBotellas === 1 ? "" : "s"}
-          {costoBotella !== "" && ` · Total: $${totalLinea.toLocaleString("es-MX")} USD`}
+          {costoBotella !== "" && ` · Total: $${totalLinea.toLocaleString("es-MX")} ${moneda}`}
         </p>
       )}
 

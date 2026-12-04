@@ -32,6 +32,8 @@ export function CostosPedidoForm({
   const envioNum = envioUSD === "" ? 0 : envioUSD;
   const costoMercanciaConDescuento = costoMercanciaBrutoUSD * (1 - descuentoNum / 100);
   const totalUSD = costoMercanciaConDescuento + envioNum;
+  // tipoCambio=1 significa que este pedido ya se capturó en pesos.
+  const moneda = tipoCambio === 1 ? "MXN" : "USD";
 
   return (
     <form action={action} className="p-4 pt-0 flex flex-col gap-4">
@@ -59,6 +61,10 @@ export function CostosPedidoForm({
           defaultValue={tipoCambio?.toString()}
           className="rounded-md border border-border bg-surface px-3 py-2"
         />
+        <span className="text-xs text-muted">
+          Si este pedido ya lo capturaste en pesos (no en dólares), pon 1 aquí — así el costo por
+          botella y el total se ven y se suman en pesos, en vez de en dólares.
+        </span>
       </label>
 
       <label className="flex flex-col gap-1 text-sm">
@@ -111,13 +117,13 @@ export function CostosPedidoForm({
             <span className="text-muted">Mercancía con descuento</span>
             <span className="font-medium">
               ${costoMercanciaConDescuento.toLocaleString("es-MX", { maximumFractionDigits: 2 })}{" "}
-              USD
+              {moneda}
             </span>
           </div>
           <div className="flex justify-between">
             <span className="font-semibold">Total (mercancía + envío EE.UU.)</span>
             <span className="font-bold text-wine">
-              ${totalUSD.toLocaleString("es-MX", { maximumFractionDigits: 2 })} USD
+              ${totalUSD.toLocaleString("es-MX", { maximumFractionDigits: 2 })} {moneda}
             </span>
           </div>
         </div>

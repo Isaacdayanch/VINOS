@@ -23,6 +23,7 @@ export function LineaPedidoRow({
   marcarRecibidaAction,
   desmarcarAction,
   eliminarAction,
+  moneda = "USD",
 }: {
   producto: { nombre: string; fotoUrl: string | null };
   fecha: string;
@@ -39,6 +40,7 @@ export function LineaPedidoRow({
   marcarRecibidaAction: (formData: FormData) => void;
   desmarcarAction: (formData: FormData) => void;
   eliminarAction: (formData: FormData) => void;
+  moneda?: "USD" | "MXN";
 }) {
   const [editando, setEditando] = useState(false);
   const [piezasPorCaja, setPiezasPorCaja] = useState<number | "">(piezasInicial);
@@ -69,7 +71,7 @@ export function LineaPedidoRow({
         >
           <DateField name="fecha" label="Fecha" defaultValue={fecha} />
           <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium">Costo por botella (USD)</span>
+            <span className="font-medium">Costo por botella ({moneda})</span>
             <div className="relative">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
                 $
@@ -148,7 +150,7 @@ export function LineaPedidoRow({
           </label>
           <p className="text-xs text-muted -mt-1">
             = {totalBotellas} botella{totalBotellas === 1 ? "" : "s"} · Total: $
-            {totalLinea.toLocaleString("es-MX")} USD
+            {totalLinea.toLocaleString("es-MX")} {moneda}
           </p>
           <div className="flex gap-3">
             <SubmitButton className="rounded-md bg-wine text-white px-3 py-2 text-sm font-medium" pendingText="Guardando...">
@@ -186,8 +188,8 @@ export function LineaPedidoRow({
           {cajasInicial * piezasInicial + botellasExtraInicial} botellas
         </p>
         <p className="text-xs text-muted">
-          ${(costoInicial / piezasInicial).toFixed(2)} USD/botella · Total: $
-          {(cajasInicial * costoInicial).toLocaleString("es-MX")} USD
+          ${(costoInicial / piezasInicial).toFixed(2)} {moneda}/botella · Total: $
+          {(cajasInicial * costoInicial).toLocaleString("es-MX")} {moneda}
         </p>
         <p className="text-xs text-muted">{ubicacion ?? "Sin bodega asignada"}</p>
       </div>

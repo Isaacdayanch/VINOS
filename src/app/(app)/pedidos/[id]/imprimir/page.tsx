@@ -22,6 +22,10 @@ export default async function ImprimirPedidoPage({
   ]);
   if (!pedido) notFound();
 
+  // tipoCambio=1 es la señal de que Isaac capturó este pedido directo en
+  // pesos (sin conversión que aplicar) -- el "Total" y lo abonado se tienen
+  // que ver en esa misma moneda, no siempre en dólares.
+  const monedaPedido: "USD" | "MXN" = pedido.tipoCambio === 1 ? "MXN" : "USD";
   const costoMercanciaBrutoUSD = pedido.entradas.reduce((acc, l) => {
     const costoPorBotella = l.piezasPorCaja > 0 ? l.costoPorCaja / l.piezasPorCaja : 0;
     return acc + (l.cajasRecibidas * l.piezasPorCaja + l.botellasExtra) * costoPorBotella;
@@ -30,7 +34,7 @@ export default async function ImprimirPedidoPage({
   const costoMercanciaUSD = costoMercanciaBrutoUSD - descuentoUSD;
   const costoTotalUSD = costoMercanciaUSD + (pedido.logisticaUSD ?? 0);
   const abonadoUSD = pagos
-    .filter((p) => p.moneda === "USD")
+    .filter((p) => p.moneda === monedaPedido)
     .reduce((acc, p) => acc + p.monto, 0);
   const saldoUSD = costoTotalUSD - abonadoUSD;
 
@@ -195,7 +199,7 @@ export default async function ImprimirPedidoPage({
             </div>
           ) : null}
           <div className="flex justify-between w-full text-sm border-t border-border pt-0.5 mt-0.5">
-            <span className="font-semibold">Total (USD)</span>
+            <span className="font-semibold">Total ({monedaPedido})</span>
             <span className="font-bold text-wine tabular-nums">
               ${costoTotalUSD.toLocaleString("en-US")}
             </span>

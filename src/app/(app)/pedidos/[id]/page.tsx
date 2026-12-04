@@ -77,6 +77,15 @@ export default async function DetallePedidoPage({
     .filter((p) => p.moneda === "USD")
     .reduce((acc, p) => acc + p.monto, 0);
 
+  // tipoCambio=1 es la señal de que Isaac capturó este pedido directo en
+  // pesos (sin conversión que aplicar) -- todo lo de "cuánto vale este
+  // pedido" se tiene que ver y sumar en esa misma moneda, no siempre en
+  // dólares, o los abonos que haya hecho en pesos no cuentan.
+  const monedaPedido: "USD" | "MXN" = pedido.tipoCambio === 1 ? "MXN" : "USD";
+  const totalAbonadoEnMonedaPedido = pagos
+    .filter((p) => p.moneda === monedaPedido)
+    .reduce((acc, p) => acc + p.monto, 0);
+
   // Las botellas de más se le pagan al proveedor (y las de menos se
   // descuentan) al mismo precio por botella que el resto de la línea.
   const costoMercanciaBrutoUSD = pedido.entradas.reduce((acc, l) => {
@@ -86,7 +95,7 @@ export default async function DetallePedidoPage({
   const factorDescuento = 1 - (pedido.descuentoPct ?? 0) / 100;
   const costoMercanciaUSD = costoMercanciaBrutoUSD * factorDescuento;
   const costoTotalUSD = costoMercanciaUSD + (pedido.logisticaUSD ?? 0);
-  const pendienteUSD = costoTotalUSD - totalAbonadoUSD;
+  const pendienteUSD = costoTotalUSD - totalAbonadoEnMonedaPedido;
 
   const lineasSinRecibir = pedido.entradas.filter((l) => !l.recibida);
 
@@ -99,12 +108,12 @@ export default async function DetallePedidoPage({
     );
     if (diffDias < 0) {
       avisoCredito = {
-        texto: `Se venció hace ${Math.abs(diffDias)} día${Math.abs(diffDias) === 1 ? "" : "s"} — todavía debes $${pendienteUSD.toLocaleString("es-MX")} USD`,
+        texto: `Se venció hace ${Math.abs(diffDias)} día${Math.abs(diffDias) === 1 ? "" : "s"} — todavía debes $${pendienteUSD.toLocaleString("es-MX")} ${monedaPedido}`,
         vencido: true,
       };
     } else if (diffDias <= 7) {
       avisoCredito = {
-        texto: `Vence en ${diffDias} día${diffDias === 1 ? "" : "s"} (${pedido.fechaVencimientoCredito.toLocaleDateString("es-MX")}) — debes $${pendienteUSD.toLocaleString("es-MX")} USD`,
+        texto: `Vence en ${diffDias} día${diffDias === 1 ? "" : "s"} (${pedido.fechaVencimientoCredito.toLocaleDateString("es-MX")}) — debes $${pendienteUSD.toLocaleString("es-MX")} ${monedaPedido}`,
         vencido: false,
       };
     }
@@ -205,17 +214,17 @@ export default async function DetallePedidoPage({
           <div className="flex justify-between">
             <span className="text-muted">Cuánto vale este pedido (mercancía + flete)</span>
             <span className="font-bold text-wine text-base">
-              ${costoTotalUSD.toLocaleString("es-MX")} USD
+              ${costoTotalUSD.toLocaleString("es-MX")} {monedaPedido}
             </span>
           </div>
           <div className="flex justify-between">
             <span className="text-muted">Abonado</span>
-            <span className="font-medium">${totalAbonadoUSD.toLocaleString("es-MX")} USD</span>
+            <span className="font-medium">${totalAbonadoEnMonedaPedido.toLocaleString("es-MX")} {monedaPedido}</span>
           </div>
           <div className="flex justify-between text-base">
             <span className="font-semibold">{pendienteUSD > 0.5 ? "Pendiente" : "Estatus"}</span>
             <span className={`font-bold ${pendienteUSD > 0.5 ? "text-warn" : "text-ok"}`}>
-              {pendienteUSD > 0.5 ? `$${pendienteUSD.toLocaleString("es-MX")} USD` : "✓ Pagado"}
+              {pendienteUSD > 0.5 ? `$${pendienteUSD.toLocaleString("es-MX")} ${monedaPedido}` : "✓ Pagado"}
             </span>
           </div>
           {pedido.descuentoPct ? (
@@ -224,7 +233,7 @@ export default async function DetallePedidoPage({
               {(costoMercanciaBrutoUSD - costoMercanciaUSD).toLocaleString("es-MX", {
                 maximumFractionDigits: 2,
               })}{" "}
-              USD)
+              {monedaPedido})
             </p>
           ) : null}
           {pedido.logisticaMXN ? (
@@ -276,6 +285,7 @@ export default async function DetallePedidoPage({
               marcarRecibidaAction={marcarRecibida}
               desmarcarAction={desmarcar}
               eliminarAction={eliminar}
+              moneda={monedaPedido}
             />
           );
         })}
@@ -306,6 +316,7 @@ export default async function DetallePedidoPage({
             seleccionInicial={nuevoProducto}
             hoy={hoy}
             ubicaciones={ubicaciones}
+            moneda={monedaPedido}
           />
         )}
         {productos.length === 0 && (
@@ -373,7 +384,7 @@ export default async function DetallePedidoPage({
                 <span className="font-medium">Moneda</span>
                 <select
                   name="moneda"
-                  defaultValue="USD"
+                  defaultValue={monedaPedido}
                   className="rounded-md border border-border bg-surface px-3 py-2"
                 >
                   <option value="USD">Dólares (USD)</option>

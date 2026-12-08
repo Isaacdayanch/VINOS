@@ -25,3 +25,24 @@ export async function proveedoresConocidos(): Promise<string[]> {
   );
   return [...nombres].sort((a, b) => a.localeCompare(b, "es"));
 }
+
+/**
+ * A quién le pidió Isaac cada vino -- no la bodega/marca (eso es
+ * `Producto.proveedor`), sino el proveedor real del PEDIDO más reciente que
+ * metió ese vino a stock (ej. "Rashbi Wines Corp", "Rafa Vinos"). Si un
+ * producto se ha restockeado de más de un proveedor, se queda con el de la
+ * entrada más reciente -- es el que importa para decidir con quién
+ * restockear ahora.
+ */
+export async function proveedorPorProducto(): Promise<Map<string, string>> {
+  const entradas = await prisma.entradaLinea.findMany({
+    select: { productoId: true, createdAt: true, pedido: { select: { proveedor: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+  const mapa = new Map<string, string>();
+  for (const e of entradas) {
+    if (!e.pedido.proveedor) continue;
+    mapa.set(e.productoId, normalizarProveedor(e.pedido.proveedor));
+  }
+  return mapa;
+}

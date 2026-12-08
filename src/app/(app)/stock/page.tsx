@@ -6,7 +6,7 @@ import {
   formatearCajasYBotellas,
   formatoMXN,
 } from "@/lib/costeo";
-import { normalizarProveedor } from "@/lib/proveedores";
+import { proveedorPorProducto } from "@/lib/proveedores";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -16,25 +16,24 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
   const ubicacionSeleccionada = typeof sp.ubicacion === "string" ? sp.ubicacion : null;
   const proveedorSeleccionado = typeof sp.proveedor === "string" ? sp.proveedor : null;
 
-  const [productos, resumen, ubicaciones, stockPorUbicacion] = await Promise.all([
+  const [productos, resumen, ubicaciones, stockPorUbicacion, proveedorDeCadaProducto] = await Promise.all([
     prisma.producto.findMany({ orderBy: { nombre: "asc" } }),
     calcularResumenInventario(),
     prisma.ubicacion.findMany({ orderBy: { createdAt: "asc" } }),
     calcularStockPorUbicacion(),
+    proveedorPorProducto(),
   ]);
 
   const ubicacionActual = ubicaciones.find((u) => u.id === ubicacionSeleccionada) ?? null;
   const consolidado = !ubicacionActual;
 
-  // Mismo nombre, aunque esté capturado con alguna variante (ej. "Rashbi Wine
-  // Corp" / "Rashbi Wines Corp"), para que no se vea como si fueran dos
-  // proveedores distintos.
-  const proveedores = [
-    ...new Set(productos.flatMap((p) => (p.proveedor ? [normalizarProveedor(p.proveedor)] : []))),
-  ].sort((a, b) => a.localeCompare(b, "es"));
+  // A quién se le pidió cada vino (el proveedor real del pedido, no la
+  // bodega/marca) -- "Rashbi Wines Corp" y "Rashbi Wine Corp" ya cuentan
+  // como uno solo (ver proveedorPorProducto).
+  const proveedores = [...new Set(proveedorDeCadaProducto.values())].sort((a, b) => a.localeCompare(b, "es"));
 
   const productosFiltrados = proveedorSeleccionado
-    ? productos.filter((p) => p.proveedor && normalizarProveedor(p.proveedor) === proveedorSeleccionado)
+    ? productos.filter((p) => proveedorDeCadaProducto.get(p.id) === proveedorSeleccionado)
     : productos;
 
   const filas = productosFiltrados.map((p) => {

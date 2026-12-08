@@ -35,13 +35,13 @@ export default async function DashboardPage() {
       calcularPedidosSinTipoCambio(),
     ]);
 
-  const alertas: { nombre: string; stock: number; minimo: number }[] = [];
+  const alertas: { id: string; nombre: string; stock: number; minimo: number }[] = [];
   for (const p of productos) {
     const r = resumen.get(p.id);
     if (!r) continue;
     const minimo = p.stockMinimo ?? 8;
     if (r.stockActual <= minimo) {
-      alertas.push({ nombre: p.nombre, stock: r.stockActual, minimo });
+      alertas.push({ id: p.id, nombre: p.nombre, stock: r.stockActual, minimo });
     }
   }
 
@@ -75,17 +75,26 @@ export default async function DashboardPage() {
       <AvisoPedidosSinCosto pedidos={pedidosSinCosto} />
 
       {alertas.length > 0 && (
-        <div className="rounded-xl border border-warn/40 bg-warn-bg p-4">
-          <h2 className="font-semibold text-warn mb-2">⚠ Vinos con poco stock</h2>
-          <ul className="text-sm flex flex-col gap-1">
+        <details className="rounded-xl border border-border bg-surface">
+          <summary className="p-4 cursor-pointer text-sm font-medium flex items-center justify-between gap-3">
+            <span>⚠ Qué hay que reponer</span>
+            <span className="text-xs text-muted font-normal">{alertas.length}</span>
+          </summary>
+          <div className="divide-y divide-border">
             {alertas.map((a) => (
-              <li key={a.nombre} className="flex justify-between text-warn">
-                <span>{a.nombre}</span>
-                <span className="opacity-80">{a.stock} botellas (mínimo {a.minimo})</span>
-              </li>
+              <Link
+                key={a.id}
+                href={`/productos/${a.id}/editar`}
+                className="p-3 flex items-center justify-between gap-3 text-sm hover:bg-wine-light/40"
+              >
+                <span className="truncate">{a.nombre}</span>
+                <span className="text-warn font-medium whitespace-nowrap">
+                  {a.stock} bot. (mínimo {a.minimo})
+                </span>
+              </Link>
             ))}
-          </ul>
-        </div>
+          </div>
+        </details>
       )}
 
       <div className="rounded-xl border border-border bg-surface p-4">

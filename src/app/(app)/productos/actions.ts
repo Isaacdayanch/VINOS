@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { subirFotoProducto } from "@/lib/supabaseStorage";
 import { sincronizarActivoPorStock, sincronizarActivoPorStockVarios } from "@/lib/costeo";
+import { normalizarProveedor } from "@/lib/proveedores";
 
 function numeroOpcional(valor: FormDataEntryValue | null) {
   if (!valor || valor === "") return null;
@@ -59,7 +60,7 @@ function datosDesdeFormulario(formData: FormData) {
     sku: String(formData.get("sku") ?? "").trim(),
     piezasPorCaja: Number(formData.get("piezasPorCaja")),
     anio: enteroOpcional(formData.get("anio")),
-    proveedor: String(formData.get("proveedor") ?? "").trim() || null,
+    proveedor: normalizarProveedor(String(formData.get("proveedor") ?? "")) || null,
     tipo: formData.get("tipo") === "DESTILADO" ? ("DESTILADO" as const) : ("VINO" as const),
     categoria: String(formData.get("categoria") ?? "").trim() || null,
     stockMinimo: enteroOpcional(formData.get("stockMinimo")),

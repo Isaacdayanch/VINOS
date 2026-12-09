@@ -179,3 +179,54 @@ export async function eliminarConsumoPersonal(formData: FormData) {
   revalidatePath("/stock");
   revalidatePath("/");
 }
+
+function datosTransferencia(formData: FormData) {
+  const fecha = String(formData.get("fecha") ?? "");
+  const origen = String(formData.get("origen") ?? "EFECTIVO") as "EFECTIVO" | "CUENTA";
+  const destino: "EFECTIVO" | "CUENTA" = origen === "EFECTIVO" ? "CUENTA" : "EFECTIVO";
+  const monto = Number(formData.get("monto"));
+  const comisionPct = Number(formData.get("comisionPct") ?? 0) || 0;
+  const notas = String(formData.get("notas") ?? "").trim() || null;
+
+  if (!fecha || !monto) {
+    throw new Error("Faltan datos de la transferencia");
+  }
+
+  return { fecha, origen, destino, monto, comisionPct, notas };
+}
+
+function revalidarCuentas() {
+  revalidatePath("/finanzas");
+  revalidatePath("/finanzas/cuentas");
+  revalidatePath("/finanzas/cuentas/efectivo");
+  revalidatePath("/finanzas/cuentas/transferencia");
+}
+
+export async function crearTransferencia(formData: FormData) {
+  const datos = datosTransferencia(formData);
+
+  await prisma.transferenciaCuenta.create({
+    data: { ...datos, fecha: new Date(datos.fecha) },
+  });
+
+  revalidarCuentas();
+  redirect("/finanzas/cuentas");
+}
+
+export async function actualizarTransferencia(transferenciaId: string, formData: FormData) {
+  const datos = datosTransferencia(formData);
+
+  await prisma.transferenciaCuenta.update({
+    where: { id: transferenciaId },
+    data: { ...datos, fecha: new Date(datos.fecha) },
+  });
+
+  revalidarCuentas();
+  redirect("/finanzas/cuentas");
+}
+
+export async function eliminarTransferencia(transferenciaId: string) {
+  await prisma.transferenciaCuenta.delete({ where: { id: transferenciaId } });
+  revalidarCuentas();
+  redirect("/finanzas/cuentas");
+}

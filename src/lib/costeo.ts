@@ -382,7 +382,7 @@ export async function calcularOrdinalesOrden(orden: { clienteId: string; created
 }
 
 export async function calcularFinanzas(): Promise<ResumenFinanzas> {
-  const [resumenInventario, socios, pagos, cobros, abonosCliente, cobrosConsignacion, ordenes, salidasPersonales, ajustesStock, lineasConsignacion] =
+  const [resumenInventario, socios, pagos, cobros, abonosCliente, cobrosConsignacion, ordenes, salidasPersonales, ajustesStock, lineasConsignacion, transferencias] =
     await Promise.all([
       calcularResumenInventario(),
       prisma.socio.findMany(),
@@ -394,6 +394,7 @@ export async function calcularFinanzas(): Promise<ResumenFinanzas> {
       prisma.salida.findMany({ where: { motivo: "Consumo personal" } }),
       prisma.ajusteStock.findMany(),
       prisma.notaConsignacionLinea.findMany(),
+      prisma.transferenciaCuenta.findMany(),
     ]);
 
   let valorInventario = 0;
@@ -502,6 +503,18 @@ export async function calcularFinanzas(): Promise<ResumenFinanzas> {
   for (const c of cobrosConsignacion) {
     const montoNeto = c.monto * (1 - c.comisionPct / 100);
     if (c.cuenta === "EFECTIVO") saldoCaja += montoNeto;
+    else saldoCuenta += montoNeto;
+  }
+
+  // Transferir entre Efectivo y Transferencia no es venta, gasto ni
+  // inversión -- solo mueve el dinero de un lado a otro. A la cuenta de
+  // origen le sale el monto completo; a la de destino le llega el monto
+  // menos la comisión (si hay).
+  for (const t of transferencias) {
+    const montoNeto = t.monto * (1 - t.comisionPct / 100);
+    if (t.origen === "EFECTIVO") saldoCaja -= t.monto;
+    else saldoCuenta -= t.monto;
+    if (t.destino === "EFECTIVO") saldoCaja += montoNeto;
     else saldoCuenta += montoNeto;
   }
 
@@ -624,14 +637,15 @@ export type MovimientoCuenta = {
 
 /**
  * Historial de movimientos de una cuenta (Efectivo o Transferencia): junta
- * cobros de órdenes, pagos de distribuidores, pagos/gastos (reinversión) y
- * reposiciones de consumo personal — los mismos que usa calcularFinanzas
- * para sacar el saldo, para que cuadren siempre entre sí.
+ * cobros de órdenes, pagos de distribuidores, pagos/gastos (reinversión),
+ * reposiciones de consumo personal y transferencias entre cuentas — los
+ * mismos que usa calcularFinanzas para sacar el saldo, para que cuadren
+ * siempre entre sí.
  */
 export async function calcularMovimientosCuenta(
   cuenta: "EFECTIVO" | "CUENTA",
 ): Promise<{ saldo: number; movimientos: MovimientoCuenta[] }> {
-  const [cobros, abonosCliente, cobrosConsignacion, pagos, salidasRepuesto] = await Promise.all([
+  const [cobros, abonosCliente, cobrosConsignacion, pagos, salidasRepuesto, transferenciasSalida, transferenciasEntrada] = await Promise.all([
     prisma.cobro.findMany({
       where: { cuenta },
       include: { orden: { include: { cliente: true } } },
@@ -651,6 +665,8 @@ export async function calcularMovimientosCuenta(
     prisma.salida.findMany({
       where: { motivo: "Consumo personal", cuentaRepuesto: cuenta, montoRepuesto: { not: null } },
     }),
+    prisma.transferenciaCuenta.findMany({ where: { origen: cuenta } }),
+    prisma.transferenciaCuenta.findMany({ where: { destino: cuenta } }),
   ]);
 
   const movimientos: MovimientoCuenta[] = [];
@@ -712,6 +728,30 @@ export async function calcularMovimientosCuenta(
       concepto: "Reposición de consumo personal",
       detalle: null,
       href: `/finanzas/consumo-personal/${s.id}/editar`,
+    });
+  }
+
+  for (const t of transferenciasSalida) {
+    movimientos.push({
+      id: `transferencia-${t.id}`,
+      fecha: t.fecha,
+      tipo: "salida",
+      monto: t.monto,
+      concepto: `Transferencia a ${t.destino === "EFECTIVO" ? "Efectivo" : "Transferencia"}`,
+      detalle: t.notas,
+      href: `/finanzas/cuentas/transferir/${t.id}/editar`,
+    });
+  }
+
+  for (const t of transferenciasEntrada) {
+    movimientos.push({
+      id: `transferencia-${t.id}`,
+      fecha: t.fecha,
+      tipo: "entrada",
+      monto: t.monto * (1 - t.comisionPct / 100),
+      concepto: `Transferencia desde ${t.origen === "EFECTIVO" ? "Efectivo" : "Transferencia"}`,
+      detalle: t.comisionPct > 0 ? `Comisión ${t.comisionPct}%` : t.notas,
+      href: `/finanzas/cuentas/transferir/${t.id}/editar`,
     });
   }
 

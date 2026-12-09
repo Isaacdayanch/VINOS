@@ -313,6 +313,22 @@ model Pago {
   socio  Socio?  @relation(fields: [socioId], references: [id])
 }
 
+// Mueve dinero entre Efectivo y Transferencia (ej. depositar o retirar del
+// banco). No es venta, gasto ni inversión: a la cuenta de origen le resta el
+// monto completo, a la de destino le llega el monto menos la comisión (si
+// hay, ej. comisión por depósito/retiro) -- igual que ya pasa con la
+// comisión de tarjeta en Cobro.
+model TransferenciaCuenta {
+  id          String   @id @default(cuid())
+  fecha       DateTime
+  origen      Cuenta
+  destino     Cuenta
+  monto       Float
+  comisionPct Float    @default(0)
+  notas       String?
+  createdAt   DateTime @default(now())
+}
+
 model Distribuidor {
   id          String           @id @default(cuid())
   nombre      String

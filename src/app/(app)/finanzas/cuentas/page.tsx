@@ -11,12 +11,20 @@ export default async function CuentasPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <Link href="/finanzas" className="text-sm text-wine underline">
-          ← Volver a Finanzas
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <Link href="/finanzas" className="text-sm text-wine underline">
+            ← Volver a Finanzas
+          </Link>
+          <h1 className="text-2xl font-bold text-wine mt-2">Cuentas</h1>
+          <p className="text-muted text-sm">El saldo y los movimientos de cada cuenta.</p>
+        </div>
+        <Link
+          href="/finanzas/cuentas/transferir"
+          className="rounded-md bg-wine text-white px-3 py-2 text-sm font-medium whitespace-nowrap"
+        >
+          Transferir
         </Link>
-        <h1 className="text-2xl font-bold text-wine mt-2">Cuentas</h1>
-        <p className="text-muted text-sm">El saldo y los movimientos de cada cuenta.</p>
       </div>
 
       <div className="rounded-lg border border-border bg-surface divide-y divide-border overflow-hidden">

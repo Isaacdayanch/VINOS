@@ -150,6 +150,52 @@ export async function calcularResumenInventario(): Promise<
   return resumen;
 }
 
+export type MargenProducto = {
+  ventas: number;
+  costo: number;
+  ganancia: number;
+  margenPct: number; // 0-100
+};
+
+/**
+ * Cuánto le dejó de ganancia a Isaac cada vino en sus ventas REALES ya
+ * hechas (precio y costo tal como quedaron en cada venta, no precio de
+ * lista contra costo de hoy) -- para decidir qué restockear según lo que de
+ * verdad le ha dejado más margen. Los regalos no cuentan (son gasto de
+ * marketing, no venta); en consignación solo cuentan las botellas que ya le
+ * pagaron, no las pendientes ni las devueltas.
+ */
+export async function calcularMargenPorProducto(): Promise<Map<string, MargenProducto>> {
+  const [lineasOrden, lineasConsignacion] = await Promise.all([
+    // Una orden cancelada no cuenta como venta real (ver calcularFinanzas).
+    prisma.ordenLinea.findMany({ where: { esRegalo: false, orden: { estatus: { not: "Cancelada" } } } }),
+    prisma.notaConsignacionLinea.findMany({ where: { botellasPagadas: { gt: 0 } } }),
+  ]);
+
+  const acum = new Map<string, { ventas: number; costo: number }>();
+  const sumar = (productoId: string, botellas: number, precioUnitario: number, costoUnitario: number) => {
+    const acc = acum.get(productoId) ?? { ventas: 0, costo: 0 };
+    acc.ventas += botellas * precioUnitario;
+    acc.costo += botellas * costoUnitario;
+    acum.set(productoId, acc);
+  };
+
+  for (const l of lineasOrden) sumar(l.productoId, l.cantidadBotellas, l.precioUnitario, l.costoUnitario);
+  for (const l of lineasConsignacion) sumar(l.productoId, l.botellasPagadas, l.precioUnitario, l.costoUnitario);
+
+  const margenes = new Map<string, MargenProducto>();
+  for (const [productoId, { ventas, costo }] of acum) {
+    const ganancia = ventas - costo;
+    margenes.set(productoId, {
+      ventas,
+      costo,
+      ganancia,
+      margenPct: ventas > 0 ? (ganancia / ventas) * 100 : 0,
+    });
+  }
+  return margenes;
+}
+
 /**
  * Igual que calcularResumenInventario, pero separado por ubicación (bodega)
  * además de por producto — para la vista de Stock por ubicación. El costo

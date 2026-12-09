@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import {
   calcularResumenInventario,
   calcularStockPorUbicacion,
+  calcularMargenPorProducto,
   stockEnUbicacion,
   formatearCajasYBotellas,
   formatoMXN,
@@ -16,13 +17,15 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
   const ubicacionSeleccionada = typeof sp.ubicacion === "string" ? sp.ubicacion : null;
   const proveedorSeleccionado = typeof sp.proveedor === "string" ? sp.proveedor : null;
 
-  const [productos, resumen, ubicaciones, stockPorUbicacion, proveedorDeCadaProducto] = await Promise.all([
-    prisma.producto.findMany({ orderBy: { nombre: "asc" } }),
-    calcularResumenInventario(),
-    prisma.ubicacion.findMany({ orderBy: { createdAt: "asc" } }),
-    calcularStockPorUbicacion(),
-    proveedorPorProducto(),
-  ]);
+  const [productos, resumen, ubicaciones, stockPorUbicacion, proveedorDeCadaProducto, margenPorProducto] =
+    await Promise.all([
+      prisma.producto.findMany({ orderBy: { nombre: "asc" } }),
+      calcularResumenInventario(),
+      prisma.ubicacion.findMany({ orderBy: { createdAt: "asc" } }),
+      calcularStockPorUbicacion(),
+      proveedorPorProducto(),
+      calcularMargenPorProducto(),
+    ]);
 
   const ubicacionActual = ubicaciones.find((u) => u.id === ubicacionSeleccionada) ?? null;
   const consolidado = !ubicacionActual;
@@ -59,6 +62,24 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
     : ubicacionActual
       ? `Valor del inventario en ${ubicacionActual.nombre}`
       : "Valor total del inventario";
+
+  // Resumen de lo que de verdad ha dejado de ganancia este proveedor, para
+  // cuando Isaac ya vendió todo lo que le compró y quiere ver cómo le fue.
+  const margenProveedor = proveedorSeleccionado
+    ? productosFiltrados.reduce(
+        (acc, p) => {
+          const m = margenPorProducto.get(p.id);
+          if (m) {
+            acc.ventas += m.ventas;
+            acc.costo += m.costo;
+          }
+          return acc;
+        },
+        { ventas: 0, costo: 0 },
+      )
+    : null;
+  const gananciaProveedor = margenProveedor ? margenProveedor.ventas - margenProveedor.costo : 0;
+  const margenPctProveedor = margenProveedor && margenProveedor.ventas > 0 ? (gananciaProveedor / margenProveedor.ventas) * 100 : null;
 
   // "Reponer" es un checklist aparte, no algo que Isaac quiera ver siempre
   // encima de cada vino -- se calcula sobre el total consolidado, sin
@@ -176,6 +197,25 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
         </p>
       )}
 
+      {margenProveedor && margenProveedor.ventas > 0 && (
+        <div className="rounded-lg border border-border bg-wine-light/40 p-4 flex flex-col gap-1 text-sm">
+          <div className="flex justify-between">
+            <span className="text-muted">Has vendido de {proveedorSeleccionado}</span>
+            <span className="font-medium">{formatoMXN(margenProveedor.ventas)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted">Te costó</span>
+            <span className="font-medium">{formatoMXN(margenProveedor.costo)}</span>
+          </div>
+          <div className="flex justify-between text-base">
+            <span className="font-semibold">Ganancia</span>
+            <span className={`font-bold ${gananciaProveedor < 0 ? "text-warn" : "text-ok"}`}>
+              {formatoMXN(gananciaProveedor)} ({margenPctProveedor!.toFixed(0)}%)
+            </span>
+          </div>
+        </div>
+      )}
+
       <Link
         href="/productos"
         className="rounded-lg border border-border bg-surface p-4 flex items-center justify-between gap-3 hover:bg-wine-light/40"
@@ -209,35 +249,41 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
       )}
 
       <div className="rounded-lg border border-border bg-surface divide-y divide-border overflow-hidden">
-        {filas.map(({ producto: p, stock }) => (
-          <div key={p.id} className="p-4 flex items-center gap-3 hover:bg-wine-light/40">
-            <Link href={`/productos/${p.id}/editar`} className="flex items-center gap-3 flex-1 min-w-0">
-              <div className="w-12 aspect-[2/3] rounded-md bg-surface border border-border overflow-hidden flex items-center justify-center shrink-0 p-1">
-                {p.fotoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.fotoUrl} alt={p.nombre} className="w-full h-full object-contain" />
-                ) : (
-                  <span className="text-xl">🍷</span>
-                )}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-medium truncate">{p.nombre}</p>
-                <p className="text-xs text-muted">
-                  {p.sku} · {formatearCajasYBotellas(stock, p.piezasPorCaja)}
-                </p>
-              </div>
-            </Link>
-            <div className="text-right shrink-0">
-              <p className="font-semibold">{stock} bot.</p>
-              <Link
-                href={`/stock/${p.id}/ajustar${ubicacionActual ? `?ubicacion=${ubicacionActual.id}` : ""}`}
-                className="text-xs text-wine underline whitespace-nowrap"
-              >
-                Ajustar
+        {filas.map(({ producto: p, stock }) => {
+          const margen = margenPorProducto.get(p.id);
+          return (
+            <div key={p.id} className="p-4 flex items-center gap-3 hover:bg-wine-light/40">
+              <Link href={`/productos/${p.id}/editar`} className="flex items-center gap-3 flex-1 min-w-0">
+                <div className="w-12 aspect-[2/3] rounded-md bg-surface border border-border overflow-hidden flex items-center justify-center shrink-0 p-1">
+                  {p.fotoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.fotoUrl} alt={p.nombre} className="w-full h-full object-contain" />
+                  ) : (
+                    <span className="text-xl">🍷</span>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium truncate">{p.nombre}</p>
+                  <p className="text-xs text-muted">
+                    {p.sku} · {formatearCajasYBotellas(stock, p.piezasPorCaja)}
+                  </p>
+                </div>
               </Link>
+              <div className="text-right shrink-0">
+                <p className="font-semibold">{stock} bot.</p>
+                <p className={`text-xs ${margen ? (margen.margenPct < 0 ? "text-warn" : "text-ok") : "text-muted"}`}>
+                  {margen ? `${margen.margenPct.toFixed(0)}% margen` : "Sin ventas"}
+                </p>
+                <Link
+                  href={`/stock/${p.id}/ajustar${ubicacionActual ? `?ubicacion=${ubicacionActual.id}` : ""}`}
+                  className="text-xs text-wine underline whitespace-nowrap"
+                >
+                  Ajustar
+                </Link>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
         {filas.length === 0 && (
           <p className="p-6 text-center text-muted text-sm">
             {proveedorSeleccionado

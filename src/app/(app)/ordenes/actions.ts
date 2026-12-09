@@ -88,59 +88,67 @@ export async function crearOrden(formData: FormData) {
   const codigoCliente = await asegurarCodigoCliente(cliente);
   const folio = await siguienteFolioParaCliente(clienteId, codigoCliente);
 
-  const orden = await prisma.orden.create({
-    data: {
-      folio,
-      fecha: new Date(fecha),
-      clienteId,
-      ubicacionId,
-      envioCobrado,
-      estatus: "Surtida - pendiente de pago",
-    },
-  });
-
-  for (const l of lineas) {
-    const costoUnitario = resumen.get(l.productoId)?.costoPromedioPorBotella ?? 0;
-    const entregado = l.entregado ?? true;
-
-    await prisma.ordenLinea.create({
+  // Todo o nada: si algo falla a media orden (ej. un corte de conexión),
+  // que no quede una orden a medias con stock ya descontado solo de
+  // algunas líneas -- eso es lo que deja el inventario desfasado y obliga
+  // a corregirlo a mano con un conteo físico.
+  const orden = await prisma.$transaction(async (tx) => {
+    const orden = await tx.orden.create({
       data: {
-        ordenId: orden.id,
-        productoId: l.productoId,
-        cantidadBotellas: l.cantidadBotellas,
-        precioUnitario: l.precioUnitario,
-        costoUnitario,
-        esRegalo: l.esRegalo ?? false,
-        entregado,
-        fechaEstimada: !entregado && l.fechaEstimada ? new Date(l.fechaEstimada) : null,
+        folio,
+        fecha: new Date(fecha),
+        clienteId,
+        ubicacionId,
+        envioCobrado,
+        estatus: "Surtida - pendiente de pago",
       },
     });
 
-    // Si todavía no se tiene la botella (entregado=false), no se descuenta
-    // stock hasta que de verdad se le entregue al cliente.
-    if (entregado) {
-      await prisma.salida.create({
+    for (const l of lineas) {
+      const costoUnitario = resumen.get(l.productoId)?.costoPromedioPorBotella ?? 0;
+      const entregado = l.entregado ?? true;
+
+      await tx.ordenLinea.create({
         data: {
-          fecha: new Date(fecha),
-          productoId: l.productoId,
-          botellas: l.cantidadBotellas,
-          motivo: "Venta",
           ordenId: orden.id,
-          ubicacionId,
+          productoId: l.productoId,
+          cantidadBotellas: l.cantidadBotellas,
+          precioUnitario: l.precioUnitario,
+          costoUnitario,
+          esRegalo: l.esRegalo ?? false,
+          entregado,
+          fechaEstimada: !entregado && l.fechaEstimada ? new Date(l.fechaEstimada) : null,
         },
       });
+
+      // Si todavía no se tiene la botella (entregado=false), no se descuenta
+      // stock hasta que de verdad se le entregue al cliente.
+      if (entregado) {
+        await tx.salida.create({
+          data: {
+            fecha: new Date(fecha),
+            productoId: l.productoId,
+            botellas: l.cantidadBotellas,
+            motivo: "Venta",
+            ordenId: orden.id,
+            ubicacionId,
+          },
+        });
+      }
+
+      // Un regalo a $0 no debe quedar guardado como "el precio que le toca a este
+      // cliente" — si no, su próxima orden se le sugeriría gratis.
+      if (!l.esRegalo) {
+        await tx.precioClienteProducto.upsert({
+          where: { clienteId_productoId: { clienteId, productoId: l.productoId } },
+          create: { clienteId, productoId: l.productoId, precio: l.precioUnitario },
+          update: { precio: l.precioUnitario },
+        });
+      }
     }
 
-    // Un regalo a $0 no debe quedar guardado como "el precio que le toca a este
-    // cliente" — si no, su próxima orden se le sugeriría gratis.
-    if (!l.esRegalo) {
-      await prisma.precioClienteProducto.upsert({
-        where: { clienteId_productoId: { clienteId, productoId: l.productoId } },
-        create: { clienteId, productoId: l.productoId, precio: l.precioUnitario },
-        update: { precio: l.precioUnitario },
-      });
-    }
-  }
+    return orden;
+  });
 
   await sincronizarActivoPorStockVarios(lineas.map((l) => l.productoId));
 
@@ -180,52 +188,57 @@ export async function actualizarOrden(ordenId: string, formData: FormData) {
     select: { productoId: true },
   });
 
-  await prisma.salida.deleteMany({ where: { ordenId } });
-  await prisma.ordenLinea.deleteMany({ where: { ordenId } });
+  // Todo o nada: borra y vuelve a crear las líneas dentro de una sola
+  // transacción -- si algo falla a medio camino, la orden se queda como
+  // estaba antes en vez de perder líneas o quedar con stock desfasado.
+  await prisma.$transaction(async (tx) => {
+    await tx.salida.deleteMany({ where: { ordenId } });
+    await tx.ordenLinea.deleteMany({ where: { ordenId } });
 
-  await prisma.orden.update({
-    where: { id: ordenId },
-    data: { clienteId, fecha: new Date(fecha), ubicacionId, envioCobrado },
-  });
-
-  for (const l of lineas) {
-    const costoUnitario = resumen.get(l.productoId)?.costoPromedioPorBotella ?? 0;
-    const entregado = l.entregado ?? true;
-
-    await prisma.ordenLinea.create({
-      data: {
-        ordenId,
-        productoId: l.productoId,
-        cantidadBotellas: l.cantidadBotellas,
-        precioUnitario: l.precioUnitario,
-        costoUnitario,
-        esRegalo: l.esRegalo ?? false,
-        entregado,
-        fechaEstimada: !entregado && l.fechaEstimada ? new Date(l.fechaEstimada) : null,
-      },
+    await tx.orden.update({
+      where: { id: ordenId },
+      data: { clienteId, fecha: new Date(fecha), ubicacionId, envioCobrado },
     });
 
-    if (entregado) {
-      await prisma.salida.create({
+    for (const l of lineas) {
+      const costoUnitario = resumen.get(l.productoId)?.costoPromedioPorBotella ?? 0;
+      const entregado = l.entregado ?? true;
+
+      await tx.ordenLinea.create({
         data: {
-          fecha: new Date(fecha),
-          productoId: l.productoId,
-          botellas: l.cantidadBotellas,
-          motivo: "Venta",
           ordenId,
-          ubicacionId,
+          productoId: l.productoId,
+          cantidadBotellas: l.cantidadBotellas,
+          precioUnitario: l.precioUnitario,
+          costoUnitario,
+          esRegalo: l.esRegalo ?? false,
+          entregado,
+          fechaEstimada: !entregado && l.fechaEstimada ? new Date(l.fechaEstimada) : null,
         },
       });
-    }
 
-    if (!l.esRegalo) {
-      await prisma.precioClienteProducto.upsert({
-        where: { clienteId_productoId: { clienteId, productoId: l.productoId } },
-        create: { clienteId, productoId: l.productoId, precio: l.precioUnitario },
-        update: { precio: l.precioUnitario },
-      });
+      if (entregado) {
+        await tx.salida.create({
+          data: {
+            fecha: new Date(fecha),
+            productoId: l.productoId,
+            botellas: l.cantidadBotellas,
+            motivo: "Venta",
+            ordenId,
+            ubicacionId,
+          },
+        });
+      }
+
+      if (!l.esRegalo) {
+        await tx.precioClienteProducto.upsert({
+          where: { clienteId_productoId: { clienteId, productoId: l.productoId } },
+          create: { clienteId, productoId: l.productoId, precio: l.precioUnitario },
+          update: { precio: l.precioUnitario },
+        });
+      }
     }
-  }
+  });
 
   await sincronizarActivoPorStockVarios([
     ...lineasAnteriores.map((l) => l.productoId),

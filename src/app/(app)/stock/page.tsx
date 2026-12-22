@@ -280,6 +280,12 @@ export default async function StockPage({ searchParams }: PageProps<"/stock">) {
                 >
                   Ajustar
                 </Link>
+                <Link
+                  href={`/stock/${p.id}/botella-mala${ubicacionActual ? `?ubicacion=${ubicacionActual.id}` : ""}`}
+                  className="text-xs text-muted underline whitespace-nowrap block"
+                >
+                  Botella mala
+                </Link>
               </div>
             </div>
           );

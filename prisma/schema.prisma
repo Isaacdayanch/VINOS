@@ -103,11 +103,17 @@ model AjusteStock {
   motivo        String? // nota libre, ej. "Conteo físico de septiembre"
   socioId       String? // solo si botellas<0: se le carga a este socio como consumo personal (null = pérdida del negocio)
   ubicacionId   String? // en qué bodega se hizo el conteo físico
-  createdAt     DateTime @default(now())
+  // Los dos de aquí abajo solo se usan para botellas malas del proveedor (ver
+  // "Botella mala" en Stock): proveedor = a quién reclamarle, pedidoAplicadoId
+  // = en qué pedido futuro ya se descontó (null = todavía pendiente).
+  proveedor        String?
+  pedidoAplicadoId String?
+  createdAt        DateTime @default(now())
 
-  producto  Producto   @relation(fields: [productoId], references: [id])
-  socio     Socio?     @relation(fields: [socioId], references: [id])
-  ubicacion Ubicacion? @relation(fields: [ubicacionId], references: [id])
+  producto      Producto   @relation(fields: [productoId], references: [id])
+  socio         Socio?     @relation(fields: [socioId], references: [id])
+  ubicacion     Ubicacion? @relation(fields: [ubicacionId], references: [id])
+  pedidoAplicado Pedido?   @relation(fields: [pedidoAplicadoId], references: [id])
 }
 
 model ProductoImagenExtra {
@@ -199,11 +205,13 @@ model Pedido {
   logisticaMXN Float? // envío y aduana en México + maniobras (pesos)
   descuentoPct Float? // % de descuento del proveedor sobre el costo de la mercancía
   fechaVencimientoCredito DateTime? // si el proveedor te dio crédito: para cuándo hay que acabar de pagarle
+  creditoProveedorMXN Float? // lo que te descontó el proveedor en este pedido por botellas malas de antes (pesos)
   notas        String?
   createdAt    DateTime @default(now())
 
-  entradas EntradaLinea[]
-  pagos    Pago[]
+  entradas        EntradaLinea[]
+  pagos           Pago[]
+  botellasMalas   AjusteStock[]
 }
 
 model EntradaLinea {

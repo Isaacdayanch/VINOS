@@ -8,6 +8,7 @@ import {
   sincronizarActivoPorStock,
   sincronizarActivoPorStockVarios,
 } from "@/lib/costeo";
+import { normalizarProveedor } from "@/lib/proveedores";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
@@ -52,6 +53,49 @@ export async function ajustarStock(productoId: string, formData: FormData) {
     await drenarSinAsignar(productoId, diferencia, costoUnitario, motivo ?? "Ajuste de inventario", stockUbicaciones);
     await sincronizarActivoPorStock(productoId);
   }
+
+  revalidatePath("/stock");
+  revalidatePath("/finanzas");
+  revalidatePath("/");
+  redirect(`/stock?ubicacion=${ubicacionId}`);
+}
+
+// Marca botellas defectuosas que salieron de una entrega del proveedor: se
+// restan del stock como pérdida del negocio (no es venta ni gasto, igual que
+// un ajuste de inventario) y quedan "pendientes" hasta que las descuentes en
+// un pedido futuro de ese mismo proveedor (ver aplicarBotellaMalaAPedido en
+// pedidos/actions.ts).
+export async function marcarBotellaMala(productoId: string, formData: FormData) {
+  const cantidad = Number(formData.get("cantidad"));
+  const proveedor = normalizarProveedor(String(formData.get("proveedor") ?? ""));
+  const notas = String(formData.get("notas") ?? "").trim();
+  const ubicacionId = String(formData.get("ubicacionId") ?? "").trim();
+
+  if (!ubicacionId) {
+    throw new Error("Falta decir de qué bodega salió la botella mala");
+  }
+  if (!Number.isFinite(cantidad) || cantidad <= 0) {
+    throw new Error("Pon cuántas botellas malas salieron");
+  }
+  if (!proveedor) {
+    throw new Error("Falta decir de qué proveedor es, para poder descontarla después");
+  }
+
+  const resumen = await calcularResumenInventario();
+  const costoUnitario = resumen.get(productoId)?.costoPromedioPorBotella ?? 0;
+  const motivo = notas ? `Botella mala — ${notas}` : "Botella mala";
+
+  await prisma.ajusteStock.create({
+    data: {
+      productoId,
+      botellas: -cantidad,
+      costoUnitario,
+      motivo,
+      proveedor,
+      ubicacionId,
+    },
+  });
+  await sincronizarActivoPorStock(productoId);
 
   revalidatePath("/stock");
   revalidatePath("/finanzas");

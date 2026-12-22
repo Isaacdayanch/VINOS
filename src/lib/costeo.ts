@@ -33,8 +33,13 @@ export async function calcularCostosPedido(pedidoId: string) {
   // Si Isaac no puso un tipo de cambio fijo a mano, se usa el estimado de
   // sus pagos reales a este pedido (ver tipoCambioEstimadoDePagos arriba).
   const tipoCambio = pedido.tipoCambio ?? tipoCambioEstimadoDePagos(pedido.pagos) ?? 0;
+  // creditoProveedorMXN es lo que el proveedor te descontó por botellas
+  // malas de un pedido anterior (ver "Botella mala" en Stock) -- se resta
+  // igual que se suma el envío/aduana, repartido entre todas las botellas.
   const logisticaTotalMXN =
-    (pedido.logisticaUSD ?? 0) * tipoCambio + (pedido.logisticaMXN ?? 0);
+    (pedido.logisticaUSD ?? 0) * tipoCambio +
+    (pedido.logisticaMXN ?? 0) -
+    (pedido.creditoProveedorMXN ?? 0);
   const factorDescuento = 1 - (pedido.descuentoPct ?? 0) / 100;
 
   const lineas = pedido.entradas.map((e) => {

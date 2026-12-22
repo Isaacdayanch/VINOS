@@ -12,6 +12,7 @@ export function CostosPedidoForm({
   logisticaUSD,
   logisticaMXN,
   descuentoPct,
+  creditoProveedorMXN,
   fechaVencimientoCredito,
   costoMercanciaBrutoUSD,
 }: {
@@ -22,6 +23,7 @@ export function CostosPedidoForm({
   logisticaUSD?: number | null;
   logisticaMXN?: number | null;
   descuentoPct?: number | null;
+  creditoProveedorMXN?: number | null;
   fechaVencimientoCredito?: string | null;
   costoMercanciaBrutoUSD: number;
 }) {
@@ -88,6 +90,22 @@ export function CostosPedidoForm({
           defaultValue={logisticaMXN?.toString()}
           className="rounded-md border border-border bg-surface px-3 py-2"
         />
+      </label>
+
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="font-medium">Crédito del proveedor por botellas malas (MXN)</span>
+        <input
+          name="creditoProveedorMXN"
+          type="number"
+          step="0.01"
+          min="0"
+          defaultValue={creditoProveedorMXN?.toString()}
+          className="rounded-md border border-border bg-surface px-3 py-2"
+        />
+        <span className="text-xs text-muted">
+          Lo que te descontó por botellas malas de un pedido anterior. Normalmente no hace falta
+          tocarlo aquí: se llena solo cuando aplicas una &quot;Botella mala pendiente&quot; arriba.
+        </span>
       </label>
 
       <label className="flex flex-col gap-1 text-sm">

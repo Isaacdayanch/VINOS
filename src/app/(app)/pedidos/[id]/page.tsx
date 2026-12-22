@@ -3,6 +3,7 @@ import {
   actualizarPedido,
   agregarAbonoPedido,
   agregarLineaPedido,
+  aplicarBotellaMalaAPedido,
   desmarcarLineaRecibida,
   eliminarLineaPedido,
   marcarLineaRecibida,
@@ -45,6 +46,14 @@ export default async function DetallePedidoPage({
     proveedoresConocidos(),
   ]);
   if (!pedido) notFound();
+
+  const botellasMalasPendientes = pedido.proveedor
+    ? await prisma.ajusteStock.findMany({
+        where: { proveedor: pedido.proveedor, pedidoAplicadoId: null },
+        include: { producto: true },
+        orderBy: { createdAt: "asc" },
+      })
+    : [];
 
   // Sin tipo de cambio no se puede pasar el costo en USD a pesos. Si Isaac no
   // puso uno fijo a mano, se usa el promedio de lo que ya ha pagado en
@@ -94,7 +103,10 @@ export default async function DetallePedidoPage({
   }, 0);
   const factorDescuento = 1 - (pedido.descuentoPct ?? 0) / 100;
   const costoMercanciaUSD = costoMercanciaBrutoUSD * factorDescuento;
-  const costoTotalUSD = costoMercanciaUSD + (pedido.logisticaUSD ?? 0);
+  // creditoProveedorMXN siempre está en pesos; se pasa a la moneda del
+  // pedido igual que todo lo demás aquí (tipoCambio=1 lo deja tal cual).
+  const creditoProveedorEnMoneda = tipoCambioEfectivo ? (pedido.creditoProveedorMXN ?? 0) / tipoCambioEfectivo : 0;
+  const costoTotalUSD = costoMercanciaUSD + (pedido.logisticaUSD ?? 0) - creditoProveedorEnMoneda;
   const pendienteUSD = costoTotalUSD - totalAbonadoEnMonedaPedido;
 
   const lineasSinRecibir = pedido.entradas.filter((l) => !l.recibida);
@@ -183,6 +195,38 @@ export default async function DetallePedidoPage({
         </div>
       )}
 
+      {botellasMalasPendientes.length > 0 && (
+        <div className="rounded-lg border border-wine/30 bg-wine-light/30 p-4 text-sm flex flex-col gap-3">
+          <p className="font-semibold text-wine">
+            🍾 Botellas malas pendientes con {pedido.proveedor}
+          </p>
+          <div className="flex flex-col gap-2">
+            {botellasMalasPendientes.map((a) => {
+              const credito = Math.abs(a.botellas) * a.costoUnitario;
+              const aplicar = aplicarBotellaMalaAPedido.bind(null, pedido.id, a.id);
+              return (
+                <div key={a.id} className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate">
+                      {Math.abs(a.botellas)} × {a.producto.nombre}
+                    </p>
+                    <p className="text-xs text-muted">{formatoMXN(credito)}</p>
+                  </div>
+                  <form action={aplicar}>
+                    <SubmitButton
+                      className="rounded-md bg-wine text-white px-3 py-1.5 text-xs font-medium whitespace-nowrap"
+                      pendingText="..."
+                    >
+                      Aplicar a este pedido
+                    </SubmitButton>
+                  </form>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {faltaTipoCambio && pedido.entradas.some((l) => l.recibida) && (
         <div className="rounded-lg border border-warn bg-warn-bg p-4 text-sm flex flex-col gap-1">
           <p className="font-semibold text-warn">⚠️ Falta el tipo de cambio</p>
@@ -241,6 +285,11 @@ export default async function DetallePedidoPage({
               + envío y aduana en México: {formatoMXN(pedido.logisticaMXN)} (aparte, en pesos)
             </p>
           ) : null}
+          {pedido.creditoProveedorMXN ? (
+            <p className="text-xs text-ok">
+              − crédito del proveedor por botellas malas: {formatoMXN(pedido.creditoProveedorMXN)}
+            </p>
+          ) : null}
         </div>
       )}
 
@@ -256,6 +305,7 @@ export default async function DetallePedidoPage({
           logisticaUSD={pedido.logisticaUSD}
           logisticaMXN={pedido.logisticaMXN}
           descuentoPct={pedido.descuentoPct}
+          creditoProveedorMXN={pedido.creditoProveedorMXN}
           fechaVencimientoCredito={pedido.fechaVencimientoCredito?.toISOString().slice(0, 10)}
           costoMercanciaBrutoUSD={costoMercanciaBrutoUSD}
         />

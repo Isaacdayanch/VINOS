@@ -62,6 +62,7 @@ export async function actualizarPedido(pedidoId: string, formData: FormData) {
   const logisticaUSD = numeroOpcional(formData.get("logisticaUSD"));
   const logisticaMXN = numeroOpcional(formData.get("logisticaMXN"));
   const descuentoPct = numeroOpcional(formData.get("descuentoPct"));
+  const creditoProveedorMXN = numeroOpcional(formData.get("creditoProveedorMXN"));
   const fechaVencimientoCreditoStr = String(formData.get("fechaVencimientoCredito") ?? "").trim();
   const fechaVencimientoCredito = fechaVencimientoCreditoStr
     ? new Date(fechaVencimientoCreditoStr)
@@ -75,6 +76,7 @@ export async function actualizarPedido(pedidoId: string, formData: FormData) {
       logisticaUSD,
       logisticaMXN,
       descuentoPct,
+      creditoProveedorMXN,
       fechaVencimientoCredito,
     },
   });
@@ -83,6 +85,30 @@ export async function actualizarPedido(pedidoId: string, formData: FormData) {
   revalidatePath(`/pedidos/${pedidoId}`);
   revalidatePath("/stock");
   redirect(`/pedidos/${pedidoId}`);
+}
+
+// El proveedor te descontó una botella mala de un pedido anterior (ver
+// "Botella mala" en Stock): suma su costo al crédito de este pedido y la
+// marca como resuelta, para que no se vuelva a mostrar como pendiente.
+export async function aplicarBotellaMalaAPedido(pedidoId: string, ajusteId: string) {
+  await prisma.$transaction(async (tx) => {
+    const ajuste = await tx.ajusteStock.findUniqueOrThrow({ where: { id: ajusteId } });
+    if (ajuste.pedidoAplicadoId) {
+      throw new Error("Esta botella mala ya se aplicó a otro pedido");
+    }
+    const pedido = await tx.pedido.findUniqueOrThrow({ where: { id: pedidoId } });
+    const credito = Math.abs(ajuste.botellas) * ajuste.costoUnitario;
+
+    await tx.pedido.update({
+      where: { id: pedidoId },
+      data: { creditoProveedorMXN: (pedido.creditoProveedorMXN ?? 0) + credito },
+    });
+    await tx.ajusteStock.update({ where: { id: ajusteId }, data: { pedidoAplicadoId: pedidoId } });
+  });
+
+  revalidatePath(`/pedidos/${pedidoId}`);
+  revalidatePath("/pedidos");
+  revalidatePath("/stock");
 }
 
 export async function agregarLineaPedido(pedidoId: string, formData: FormData) {

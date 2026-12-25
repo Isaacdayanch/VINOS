@@ -28,8 +28,9 @@ export default async function PreciosPage() {
       <div>
         <h1 className="text-2xl font-bold text-wine">Precios</h1>
         <p className="text-muted text-sm">
-          Los 4 precios de cada vino, para qué se usa cada uno, y el margen calculado solo
-          contra el costo actual.
+          Los 4 precios de cada vino, para qué se usa cada uno, y debajo de cada precio dos
+          cuentas: ROI (la ganancia sobre lo que te costó) y margen sobre venta (la ganancia sobre
+          lo que cobras).
         </p>
       </div>
 

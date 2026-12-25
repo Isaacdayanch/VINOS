@@ -37,13 +37,23 @@ function Margen({ costo, precio }: { costo: number; precio: number | "" }) {
     return <p className="text-xs text-muted mt-1">Pon un precio para ver el margen</p>;
   }
   const ganancia = precio - costo;
-  const margenPct = (ganancia / precio) * 100;
   const bien = ganancia > 0;
+  // ROI = la ganancia sobre lo que invertiste (el costo). Margen sobre venta =
+  // la ganancia sobre lo que cobras (el precio). Son dos cuentas distintas a
+  // propósito -- ver /precios para cuál usar.
+  const roiPct = costo > 0 ? (ganancia / costo) * 100 : null;
+  const margenVentaPct = (ganancia / precio) * 100;
   return (
-    <p className={`text-xs mt-1 font-medium ${bien ? "text-ok" : "text-warn"}`}>
-      {bien ? "Ganas " : "Pierdes "}
-      {formatoMXN(Math.abs(ganancia))} · {margenPct.toFixed(0)}% de margen
-    </p>
+    <div className="mt-1 flex flex-col gap-0.5">
+      <p className={`text-xs font-medium ${bien ? "text-ok" : "text-warn"}`}>
+        {bien ? "Ganas " : "Pierdes "}
+        {formatoMXN(Math.abs(ganancia))}
+      </p>
+      <p className="text-xs text-muted">
+        {roiPct !== null ? `ROI ${roiPct.toFixed(1)}%` : "Sin costo registrado todavía"} · Margen
+        sobre venta {margenVentaPct.toFixed(1)}%
+      </p>
+    </div>
   );
 }
 
